@@ -436,13 +436,27 @@ public class ScreenUnlock extends XposedModule {
         hookMethods(windowManagerServiceImplClazz, chain -> false, "notAllowCaptureDisplay");
     }
 
-    private void hookScreenshotHardwareBuffer(ClassLoader classLoader) throws ClassNotFoundException, NoSuchMethodException {
-        var screenshotHardwareBufferClazz = classLoader.loadClass(
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ?
-                        "android.window.ScreenCapture$ScreenshotHardwareBuffer" :
-                        "android.view.SurfaceControl$ScreenshotHardwareBuffer");
-        var method = screenshotHardwareBufferClazz.getDeclaredMethod("containsSecureLayers");
-        hookE(method).intercept(chain -> false);
+    private void hookScreenshotHardwareBuffer(ClassLoader classLoader) {
+        // Android 16+ (Baklava) moved the capture result to ScreenCaptureInternal.
+        // HyperOS 4 / Android 17's com.miui.screenshot reflects on
+        // ScreenCaptureInternal$ScreenshotHardwareBuffer#containsSecureLayers() and aborts
+        // with "secure layer detected, abort capture" when it returns true.
+        // Keep the legacy class names for older releases and hook every variant present.
+        String[] classNames = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? new String[]{
+                "android.window.ScreenCaptureInternal$ScreenshotHardwareBuffer",
+                "android.window.ScreenCapture$ScreenshotHardwareBuffer"}
+                : new String[]{"android.view.SurfaceControl$ScreenshotHardwareBuffer"};
+        for (var className : classNames) {
+            try {
+                var screenshotHardwareBufferClazz = classLoader.loadClass(className);
+                var method = screenshotHardwareBufferClazz.getDeclaredMethod("containsSecureLayers");
+                hookE(method).intercept(chain -> false);
+            } catch (ClassNotFoundException | NoSuchMethodException ignored) {
+            } catch (Throwable t) {
+                log(Log.ERROR, TAG, "hook ScreenshotHardwareBuffer failed: " + className, t);
+            }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
