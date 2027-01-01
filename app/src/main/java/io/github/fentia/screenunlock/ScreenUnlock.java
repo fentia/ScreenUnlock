@@ -173,8 +173,12 @@ public class ScreenUnlock extends XposedModule {
                 }
             case FLYME_SYSTEMUIEX:
             case OPLUS_APPPLATFORM:
+            case SYSTEMUI:
+            case MIUI_SCREENSHOT:
                 // Flyme SystemUI Ext 10.3.0
                 // OPlus AppPlatform 13.1.0 / 14.0.0
+                // MIUI Screenshot on HyperOS 4 / Android 17 checks
+                // ScreenCaptureInternal$ScreenshotHardwareBuffer in its own process
                 try {
                     hookScreenshotHardwareBuffer(classLoader);
                 } catch (Throwable t) {
@@ -183,8 +187,6 @@ public class ScreenUnlock extends XposedModule {
                     }
                 }
                 hookOplusHardwareBuffer(classLoader);
-            case SYSTEMUI:
-            case MIUI_SCREENSHOT:
                 if (OPLUS_APPPLATFORM.equals(packageName) || OPLUS_SCREENSHOT.equals(packageName) ||
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     // ScreenCapture in App (S~T) (OPlus S~V)
